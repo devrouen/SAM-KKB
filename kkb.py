@@ -719,6 +719,11 @@ class MainWindow(QMainWindow):
         qr_scan_btn.clicked.connect(self.scan_expense_qr)
         header_layout.addWidget(qr_scan_btn)
 
+        qr_upload_btn = QPushButton("📁 Upload QR Image")
+        qr_upload_btn.setStyleSheet("QPushButton { background-color: #9C27B0; color: white; padding: 5px; }")
+        qr_upload_btn.clicked.connect(self.upload_expense_qr)
+        header_layout.addWidget(qr_upload_btn)
+
         delete_btn = QPushButton("Delete Group")
         delete_btn.setStyleSheet("QPushButton { background-color: #f44336; color: white; }")
         delete_btn.clicked.connect(self.delete_group)
@@ -1424,6 +1429,62 @@ class MainWindow(QMainWindow):
                     QMessageBox.warning(self, "Error", "Invalid QR code data")
                 except Exception as e:
                     QMessageBox.warning(self, "Error", f"Failed to import expense: {str(e)}")
+
+    def upload_expense_qr(self):
+        """Upload and decode QR code image from file to import expense"""
+        filename, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select QR Code Image",
+            "",
+            "Image Files (*.png *.jpg *.jpeg *.bmp);;All Files (*)"
+        )
+
+        if not filename:
+            return
+
+        try:
+            # Read the image
+            img = cv2.imread(filename)
+            if img is None:
+                QMessageBox.warning(self, "Error", "Could not read the image file")
+                return
+
+            # Detect and decode QR code
+            detector = cv2.QRCodeDetector()
+            data, bbox, _ = detector.detectAndDecode(img)
+
+            if not data:
+                QMessageBox.warning(self, "Error", "No QR code found in the image")
+                return
+
+            # Parse the QR code data
+            expense_data = json.loads(data)
+
+            # Validate data type
+            if expense_data.get('type') != 'expense':
+                QMessageBox.warning(self, "Error", "Invalid QR code: Not an expense QR code")
+                return
+
+            # Validate group ID
+            if expense_data.get('group_id') != self.current_group.id:
+                QMessageBox.warning(self, "Error", "This expense belongs to a different group")
+                return
+
+            # Create expense from uploaded QR data
+            expense = Expense.from_dict(expense_data['expense'])
+
+            # Add to group
+            self.current_group.add_expense(expense)
+            self.data_store.save()
+
+            QMessageBox.information(self, "Success",
+                                  f"Expense '{expense.title}' imported successfully from image!")
+            self.refresh_all_tabs()
+
+        except json.JSONDecodeError:
+            QMessageBox.warning(self, "Error", "Invalid QR code data")
+        except Exception as e:
+            QMessageBox.warning(self, "Error", f"Failed to import expense: {str(e)}")
 
     def back_to_groups(self):
         self.current_group = None

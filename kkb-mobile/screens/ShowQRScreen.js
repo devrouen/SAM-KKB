@@ -1,10 +1,14 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useRef } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert, Platform } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
+import * as MediaLibrary from 'expo-media-library';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 
 export default function ShowQRScreen({ route, navigation }) {
   const { qrData } = route.params;
   const expense = qrData.expense;
+  const qrRef = useRef();
 
   const jsonData = JSON.stringify(qrData);
 
@@ -14,6 +18,56 @@ export default function ShowQRScreen({ route, navigation }) {
       index: 0,
       routes: [{ name: 'Home' }],
     });
+  };
+
+  const saveQRCode = async () => {
+    try {
+      // Get QR code as data URL
+      qrRef.current.toDataURL(async (dataURL) => {
+        try {
+          // Create file path
+          const filename = `KKB_Expense_${expense.title.replace(/\s+/g, '_')}_${Date.now()}.png`;
+          const fileUri = FileSystem.documentDirectory + filename;
+
+          // Convert base64 to file
+          await FileSystem.writeAsStringAsync(fileUri, dataURL, {
+            encoding: FileSystem.EncodingType.Base64,
+          });
+
+          // Check if sharing is available
+          const isSharingAvailable = await Sharing.isAvailableAsync();
+
+          if (Platform.OS === 'android' || Platform.OS === 'ios') {
+            // Request permission to save to media library
+            const { status } = await MediaLibrary.requestPermissionsAsync();
+
+            if (status === 'granted') {
+              // Save to gallery
+              const asset = await MediaLibrary.createAssetAsync(fileUri);
+              await MediaLibrary.createAlbumAsync('KKB Expenses', asset, false);
+
+              Alert.alert('Success', 'QR code saved to gallery!');
+            } else if (isSharingAvailable) {
+              // If permission denied, offer to share instead
+              await Sharing.shareAsync(fileUri);
+            } else {
+              Alert.alert('Permission Denied', 'Cannot save to gallery without permission');
+            }
+          } else if (isSharingAvailable) {
+            // For web or other platforms, use sharing
+            await Sharing.shareAsync(fileUri);
+          } else {
+            Alert.alert('Error', 'Saving/sharing not available on this platform');
+          }
+        } catch (error) {
+          console.error('Error saving QR code:', error);
+          Alert.alert('Error', 'Failed to save QR code: ' + error.message);
+        }
+      });
+    } catch (error) {
+      console.error('Error generating QR code:', error);
+      Alert.alert('Error', 'Failed to generate QR code');
+    }
   };
 
   return (
@@ -26,8 +80,16 @@ export default function ShowQRScreen({ route, navigation }) {
       </View>
 
       <View style={styles.qrContainer}>
-        <QRCode value={jsonData} size={300} />
+        <QRCode
+          value={jsonData}
+          size={300}
+          getRef={qrRef}
+        />
       </View>
+
+      <TouchableOpacity style={styles.saveButton} onPress={saveQRCode}>
+        <Text style={styles.buttonText}>Save QR Code as Image</Text>
+      </TouchableOpacity>
 
       <View style={styles.detailsCard}>
         <Text style={styles.detailsTitle}>Expense Details:</Text>
@@ -143,6 +205,14 @@ const styles = StyleSheet.create({
     color: '#666',
     marginLeft: 10,
     marginBottom: 5,
+  },
+  saveButton: {
+    backgroundColor: '#9C27B0',
+    padding: 15,
+    borderRadius: 8,
+    width: '100%',
+    alignItems: 'center',
+    marginBottom: 15,
   },
   doneButton: {
     backgroundColor: '#4CAF50',

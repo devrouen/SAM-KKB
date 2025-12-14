@@ -6,6 +6,14 @@ import QRScannerScreen from './screens/QRScannerScreen';
 import ExpenseFormScreen from './screens/ExpenseFormScreen';
 import ShowQRScreen from './screens/ShowQRScreen';
 
+// Polyfill for TextEncoder (required by react-native-qrcode-svg)
+if (typeof global.TextEncoder === 'undefined') {
+  global.TextEncoder = require('text-encoding').TextEncoder;
+}
+if (typeof global.TextDecoder === 'undefined') {
+  global.TextDecoder = require('text-encoding').TextDecoder;
+}
+
 const Stack = createStackNavigator();
 
 export default function App() {
