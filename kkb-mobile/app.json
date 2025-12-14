@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "KKB Mobile",
+    "slug": "kkb-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kkb.mobile"
+    },
+    "android": {
+      "package": "com.kkb.mobile",
+      "permissions": ["CAMERA"]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow KKB to access your camera to scan QR codes."
+        }
+      ]
+    ]
+  }
+}
