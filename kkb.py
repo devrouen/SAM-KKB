@@ -569,7 +569,8 @@ class QRScannerDialog(QDialog):
             return
 
         # Detect QR code using pyzbar
-        decoded_objects = pyzbar.decode(frame)
+        # Restrict to only QR Codes to prevent misinterpretation of other barcode types
+        decoded_objects = pyzbar.decode(frame, symbols=[pyzbar.ZBarSymbol.QRCODE])
 
         if decoded_objects:
             # Get data from the first QR code found
@@ -1448,7 +1449,8 @@ class MainWindow(QMainWindow):
         try:
             # Read the image using Pillow and decode with pyzbar
             img = Image.open(filename)
-            decoded_objects = pyzbar.decode(img)
+            # Restrict to only QR Codes to prevent misinterpretation of other barcode types
+            decoded_objects = pyzbar.decode(img, symbols=[pyzbar.ZBarSymbol.QRCODE])
 
             if not decoded_objects:
                 QMessageBox.warning(self, "Error", "No QR code found in the image")
