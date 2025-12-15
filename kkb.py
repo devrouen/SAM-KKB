@@ -15,6 +15,8 @@ from PyQt5.QtCore import Qt, pyqtSignal, QTimer
 from PyQt5.QtGui import QFont, QColor, QPalette, QPixmap, QImage
 import qrcode
 import cv2
+from PIL import Image
+from pyzbar import pyzbar
 
 
 # ==================== DATA MODELS ====================
@@ -566,11 +568,12 @@ class QRScannerDialog(QDialog):
         if not ret:
             return
 
-        # Detect QR code
-        detector = cv2.QRCodeDetector()
-        data, bbox, _ = detector.detectAndDecode(frame)
+        # Detect QR code using pyzbar
+        decoded_objects = pyzbar.decode(frame)
 
-        if data:
+        if decoded_objects:
+            # Get data from the first QR code found
+            data = decoded_objects[0].data.decode('utf-8')
             self.scanned_data = data
             self.status_label.setText("QR Code detected! Processing...")
             self.timer.stop()
@@ -1443,19 +1446,16 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            # Read the image
-            img = cv2.imread(filename)
-            if img is None:
-                QMessageBox.warning(self, "Error", "Could not read the image file")
-                return
+            # Read the image using Pillow and decode with pyzbar
+            img = Image.open(filename)
+            decoded_objects = pyzbar.decode(img)
 
-            # Detect and decode QR code
-            detector = cv2.QRCodeDetector()
-            data, bbox, _ = detector.detectAndDecode(img)
-
-            if not data:
+            if not decoded_objects:
                 QMessageBox.warning(self, "Error", "No QR code found in the image")
                 return
+
+            # Get data from the first QR code found
+            data = decoded_objects[0].data.decode('utf-8')
 
             # Parse the QR code data
             expense_data = json.loads(data)
